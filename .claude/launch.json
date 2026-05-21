@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "static",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "8765"],
+      "port": 8765
+    },
+    {
+      "name": "dev-proxy",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["dev-proxy.py"],
+      "port": 8766
+    },
+    {
+      "name": "dev-proxy-node",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["dev-proxy.js"],
+      "port": 8766
+    }
+  ]
+}

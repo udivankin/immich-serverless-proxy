@@ -1,0 +1,20 @@
+# Local secrets / per-user config
+.env
+.env.local
+.claude/settings.local.json
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Editor scratch
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Node (in case anyone adds tooling later)
+node_modules/
+
+# Logs
+*.log

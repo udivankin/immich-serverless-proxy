@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="theme-color" content="#0a0a0a" />
+  <title>Shared Album</title>
+  <style>
+    /* ## CUSTOMIZE: THEME ## --- see AGENTS.md
+       Override any of these to re-skin the app. Anything not listed here is
+       intentionally not a customization point. */
+    :root {
+      --bg: #0a0a0a;
+      --bg-elev: #141414;
+      --fg: #f5f5f7;
+      --fg-dim: #a1a1aa;
+      --accent: #5b8def;
+      --gap: 6px;
+      --radius: 4px;
+      --max-width: 1800px;
+
+      /* Banner (non-sticky, above album header) */
+      --banner-bg: transparent;
+      --banner-fg: var(--fg);
+      --banner-border: color-mix(in srgb, var(--fg) 6%, transparent);
+      --banner-pad-y: 14px;
+      --banner-pad-x: 24px;
+
+      /* Footer */
+      --footer-bg: transparent;
+      --footer-fg: var(--fg-dim);
+      --footer-border: color-mix(in srgb, var(--fg) 6%, transparent);
+      --footer-pad-y: 24px;
+      --footer-pad-x: 24px;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #fafafa;
+        --bg-elev: #ffffff;
+        --fg: #18181b;
+        --fg-dim: #71717a;
+      }
+    }
+    /* ## END THEME ## */
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    #app { flex: 1 1 auto; min-width: 0; }
+    button { font: inherit; color: inherit; background: transparent; border: 0; padding: 0; cursor: pointer; }
+    img { display: block; user-select: none; -webkit-user-drag: none; }
+    a { color: inherit; }
+
+    /* Banner (above sticky header, scrolls away with the page). */
+    .banner {
+      background: var(--banner-bg);
+      color: var(--banner-fg);
+      border-bottom: 1px solid var(--banner-border);
+      padding: var(--banner-pad-y) var(--banner-pad-x);
+    }
+    .banner:empty { display: none; }
+    .banner-inner {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .banner-brand {
+      display: inline-flex; align-items: center; gap: 10px;
+      font-weight: 600;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+      text-decoration: none;
+    }
+    .banner-brand svg { width: 22px; height: 22px; color: var(--accent); }
+    .banner-nav {
+      display: inline-flex; align-items: center; gap: 18px;
+      font-size: 13.5px;
+    }
+    .banner-nav a {
+      color: var(--fg-dim);
+      text-decoration: none;
+      transition: color 150ms ease;
+    }
+    .banner-nav a:hover { color: var(--fg); }
+
+    /* Footer (below content). */
+    .footer {
+      background: var(--footer-bg);
+      color: var(--footer-fg);
+      border-top: 1px solid var(--footer-border);
+      padding: var(--footer-pad-y) var(--footer-pad-x);
+      font-size: 12.5px;
+    }
+    .footer:empty { display: none; }
+    .footer-inner {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .footer a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 3px; }
+    .footer a:hover { text-decoration-color: currentColor; }
+
+    .header {
+      position: sticky; top: 0; z-index: 10;
+      background: color-mix(in srgb, var(--bg) 75%, transparent);
+      -webkit-backdrop-filter: saturate(180%) blur(24px);
+      backdrop-filter: saturate(180%) blur(24px);
+      border-bottom: 1px solid color-mix(in srgb, var(--fg) 8%, transparent);
+      padding: 18px 24px 14px;
+    }
+    .header-inner {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      display: flex; align-items: center; gap: 16px;
+    }
+    .header-text { flex: 1 1 auto; min-width: 0; }
+    .header-actions { flex: 0 0 auto; display: flex; gap: 8px; }
+    .header-title {
+      font-size: 22px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.2;
+      margin: 0;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .header-meta {
+      font-size: 13px; color: var(--fg-dim); margin-top: 4px;
+      display: flex; gap: 10px; flex-wrap: wrap;
+    }
+    .header-meta .dot::before { content: "·"; margin-right: 10px; opacity: 0.6; }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: color-mix(in srgb, var(--fg) 10%, transparent);
+      color: var(--fg);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      transition: background 150ms ease, transform 150ms ease;
+      white-space: nowrap;
+    }
+    .btn:hover { background: color-mix(in srgb, var(--fg) 16%, transparent); }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.5; cursor: default; }
+    .btn svg { width: 15px; height: 15px; }
+
+    .content { padding: 12px 12px 64px; max-width: var(--max-width); margin: 0 auto; }
+    .section { margin-top: 18px; }
+    .section:first-child { margin-top: 6px; }
+    .section-date {
+      font-size: 12px; font-weight: 600; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--fg-dim);
+      padding: 14px 6px 10px;
+    }
+
+    .row { display: flex; gap: var(--gap); margin-bottom: var(--gap); }
+
+    .tile {
+      position: relative; overflow: hidden;
+      border-radius: var(--radius);
+      background: #222;
+      cursor: zoom-in;
+      flex: 0 0 auto;
+      opacity: 0;
+      transform: translateY(8px);
+      animation: tileIn 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      will-change: transform, opacity;
+    }
+    @keyframes tileIn { to { opacity: 1; transform: translateY(0); } }
+
+    .tile-bg {
+      position: absolute; inset: 0;
+      background-size: cover; background-position: center;
+      filter: blur(18px) saturate(1.1);
+      transform: scale(1.15);
+    }
+    .tile-img {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+      opacity: 0;
+      transition: opacity 420ms ease, transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .tile-img.loaded { opacity: 1; }
+    .tile:hover .tile-img.loaded { transform: scale(1.04); }
+    .tile-badge {
+      position: absolute; bottom: 6px; right: 6px;
+      background: rgba(0, 0, 0, 0.55);
+      color: #fff;
+      padding: 3px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      display: inline-flex; align-items: center; gap: 4px;
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+    }
+    .tile-badge svg { width: 11px; height: 11px; }
+
+    .loading, .error {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      min-height: 70vh; gap: 14px;
+      padding: 40px 24px;
+    }
+    .loading { color: var(--fg-dim); }
+    .error { color: #ef4444; text-align: center; max-width: 480px; margin: 0 auto; }
+    .error code {
+      background: color-mix(in srgb, var(--fg) 10%, transparent);
+      padding: 2px 6px; border-radius: 4px; font-size: 12px;
+    }
+    .spinner {
+      width: 28px; height: 28px;
+      border: 3px solid color-mix(in srgb, var(--fg) 15%, transparent);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 800ms linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---------- lightbox ---------- */
+    .lb {
+      position: fixed; inset: 0; z-index: 100;
+      background: rgba(0, 0, 0, 0.94);
+      -webkit-backdrop-filter: blur(28px);
+      backdrop-filter: blur(28px);
+      display: flex; align-items: center; justify-content: center;
+      animation: lbFade 220ms ease;
+      touch-action: none;
+    }
+    @keyframes lbFade { from { opacity: 0; } to { opacity: 1; } }
+    .lb-stage {
+      position: relative;
+      width: 96vw; height: 84vh;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .lb-media {
+      max-width: 100%; max-height: 100%;
+      object-fit: contain;
+      border-radius: 4px;
+      box-shadow: 0 16px 64px rgba(0, 0, 0, 0.7);
+      animation: lbZoom 320ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes lbZoom { from { transform: scale(0.96); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    .lb-spinner {
+      position: absolute;
+      width: 32px; height: 32px;
+      border: 3px solid rgba(255, 255, 255, 0.18);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 800ms linear infinite;
+    }
+    .lb-btn {
+      position: fixed;
+      color: #fff;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 150ms ease, transform 150ms ease, opacity 150ms ease;
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+    }
+    .lb-btn:hover { background: rgba(255, 255, 255, 0.18); }
+    .lb-btn:active { transform: scale(0.94); }
+    .lb-btn svg { width: 22px; height: 22px; }
+    .lb-close { top: 18px; right: 18px; width: 42px; height: 42px; }
+    .lb-download { top: 18px; right: 70px; width: 42px; height: 42px; }
+    .lb-prev, .lb-next { top: 50%; transform: translateY(-50%); width: 48px; height: 48px; }
+    .lb-prev { left: 16px; }
+    .lb-next { right: 16px; }
+    .lb-prev:active, .lb-next:active { transform: translateY(-50%) scale(0.94); }
+    .lb-btn:disabled { opacity: 0.3; pointer-events: none; }
+
+    .lb-meta {
+      position: fixed;
+      bottom: 18px; left: 50%;
+      transform: translateX(-50%);
+      max-width: calc(100vw - 40px);
+      background: rgba(0, 0, 0, 0.55);
+      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(14px);
+      color: #fff;
+      font-size: 12.5px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      display: flex; gap: 14px; align-items: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .lb-meta-counter { color: rgba(255, 255, 255, 0.6); }
+    .lb-meta-sep { color: rgba(255, 255, 255, 0.3); }
+
+    /* Download progress toast */
+    .toast {
+      position: fixed;
+      bottom: 24px; right: 24px;
+      z-index: 200;
+      background: var(--bg-elev);
+      color: var(--fg);
+      border: 1px solid color-mix(in srgb, var(--fg) 10%, transparent);
+      border-radius: 12px;
+      padding: 14px 16px;
+      min-width: 260px;
+      max-width: calc(100vw - 48px);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+      font-size: 13px;
+      animation: toastIn 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .toast-title { font-weight: 600; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .toast-sub { color: var(--fg-dim); font-size: 12px; }
+    .toast-bar { margin-top: 10px; height: 4px; background: color-mix(in srgb, var(--fg) 12%, transparent); border-radius: 999px; overflow: hidden; }
+    .toast-bar-fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width 200ms ease; }
+    .toast.toast-error { border-color: #ef4444; }
+    .toast.toast-success { border-color: #10b981; }
+
+    @media (max-width: 720px) {
+      .banner { padding: 10px 16px; }
+      .banner-brand { font-size: 14px; }
+      .banner-nav { gap: 14px; font-size: 13px; }
+      .footer { padding: 18px 16px; }
+      .footer-inner { gap: 8px; }
+      .header { padding: 14px 16px 12px; }
+      .header-inner { gap: 10px; }
+      .header-title { font-size: 18px; }
+      .btn { padding: 7px 11px; font-size: 12px; }
+      .btn span.btn-label { display: none; }
+      .content { padding: 8px 6px 32px; }
+      .section-date { padding: 12px 4px 8px; }
+      .lb-prev, .lb-next { width: 40px; height: 40px; }
+      .lb-prev { left: 8px; } .lb-next { right: 8px; }
+      .lb-close { top: 10px; right: 10px; width: 38px; height: 38px; }
+      .lb-download { top: 10px; right: 58px; width: 38px; height: 38px; }
+      .lb-meta { font-size: 12px; padding: 7px 12px; }
+      .toast { bottom: 12px; right: 12px; left: 12px; min-width: 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tile { animation-duration: 1ms !important; }
+      .lb { animation: none !important; }
+      .lb-media { animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <!-- ## CUSTOMIZE: BANNER ## --- see AGENTS.md
+       Non-sticky bar above the album header. Scrolls away with the page.
+       Edit freely; remove the inner content (or the whole <header>) to hide
+       it. Keep the .banner class so default CSS still applies. -->
+  <header class="banner">
+    <div class="banner-inner">
+      <a class="banner-brand" href="/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+          <circle cx="9" cy="9" r="1.5" fill="currentColor"></circle>
+          <path d="M3 17l5-5 4 4 3-3 6 6"></path>
+        </svg>
+        <span>My Photos</span>
+      </a>
+      <nav class="banner-nav" aria-label="Site">
+        <!-- add links / buttons here -->
+      </nav>
+    </div>
+  </header>
+  <!-- ## END BANNER ## -->
+
+  <div id="app">
+    <div class="loading">
+      <div class="spinner"></div>
+      <div>Loading…</div>
+    </div>
+  </div>
+
+  <!-- ## CUSTOMIZE: FOOTER ## --- see AGENTS.md
+       Bottom-of-page footer. Edit freely; remove inner content (or the whole
+       <footer>) to hide it. Keep the .footer class so default CSS still
+       applies. -->
+  <footer class="footer">
+    <div class="footer-inner">
+      <span>Built with <a href="https://github.com/" rel="noopener">immich-serverless-proxy</a>.</span>
+      <span>&copy; <span id="footer-year"></span></span>
+    </div>
+  </footer>
+  <script>document.getElementById("footer-year").textContent = new Date().getFullYear();</script>
+  <!-- ## END FOOTER ## -->
+
+  <!-- Inline thumbhash decoder. Adapted from github.com/evanw/thumbhash (MIT, © Evan Wallace). -->
+  <script>
+  (function () {
+    function decode(str) {
+      const bin = atob(str.replace(/-/g, "+").replace(/_/g, "/"));
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+
+    function thumbHashToRGBA(hash) {
+      const { PI, min, max, cos, round } = Math;
+      const header24 = hash[0] | (hash[1] << 8) | (hash[2] << 16);
+      const header16 = hash[3] | (hash[4] << 8);
+      const l_dc = (header24 & 63) / 63;
+      const p_dc = ((header24 >> 6) & 63) / 31.5 - 1;
+      const q_dc = ((header24 >> 12) & 63) / 31.5 - 1;
+      const l_scale = ((header24 >> 18) & 31) / 31;
+      const hasAlpha = (header24 >> 23) & 1;
+      const p_scale = (((header16 >> 3) & 63) / 63) * 1.25 - 0.25;
+      const q_scale = (((header16 >> 9) & 63) / 63) * 1.25 - 0.25;
+      const isLandscape = (header16 >> 15) & 1;
+      const lx = max(3, isLandscape ? (hasAlpha ? 5 : 7) : header16 & 7);
+      const ly = max(3, isLandscape ? header16 & 7 : (hasAlpha ? 5 : 7));
+      const a_dc = hasAlpha ? (hash[5] & 15) / 15 : 1;
+      const a_scale = hasAlpha ? (hash[5] >> 4) / 15 : 0;
+      const ac_start = hasAlpha ? 6 : 5;
+      let ac_index = 0;
+
+      function decodeChannel(nx, ny, scale) {
+        const ac = [];
+        for (let cy = 0; cy < ny; cy++) {
+          for (let cx = cy ? 0 : 1; cx * ny < nx * (ny - cy); cx++) {
+            const byte = hash[ac_start + (ac_index >> 1)];
+            ac.push((((byte >> ((ac_index & 1) << 2)) & 15) / 7.5 - 1) * scale);
+            ac_index++;
+          }
+        }
+        return ac;
+      }
+
+      const l_ac = decodeChannel(lx, ly, l_scale);
+      const p_ac = decodeChannel(3, 3, p_scale * 1.25);
+      const q_ac = decodeChannel(3, 3, q_scale * 1.25);
+      const a_ac = hasAlpha ? decodeChannel(5, 5, a_scale) : null;
+
+      const ratio = lx / ly;
+      const w = round(ratio > 1 ? 32 : 32 * ratio);
+      const h = round(ratio > 1 ? 32 / ratio : 32);
+      const rgba = new Uint8ClampedArray(w * h * 4);
+
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          let l = l_dc, p = p_dc, q = q_dc, a = a_dc;
+          // luminance
+          for (let cy = 0, k = 0; cy < ly; cy++) {
+            const fy = cos((PI / h) * (y + 0.5) * cy);
+            for (let cx = cy ? 0 : 1; cx * ly < lx * (ly - cy); cx++) {
+              l += l_ac[k++] * cos((PI / w) * (x + 0.5) * cx) * fy * 2;
+            }
+          }
+          // chroma p, q
+          for (let cy = 0, k = 0; cy < 3; cy++) {
+            const fy = cos((PI / h) * (y + 0.5) * cy);
+            for (let cx = cy ? 0 : 1; cx < 3 - cy; cx++) {
+              const f = cos((PI / w) * (x + 0.5) * cx) * fy * 2;
+              p += p_ac[k] * f;
+              q += q_ac[k] * f;
+              k++;
+            }
+          }
+          // alpha
+          if (a_ac) {
+            for (let cy = 0, k = 0; cy < 5; cy++) {
+              const fy = cos((PI / h) * (y + 0.5) * cy);
+              for (let cx = cy ? 0 : 1; cx < 5 - cy; cx++) {
+                a += a_ac[k++] * cos((PI / w) * (x + 0.5) * cx) * fy * 2;
+              }
+            }
+          }
+          const b = l - (2 / 3) * p;
+          const r = (3 * l - b + q) / 2;
+          const g = r - q;
+          const i = (y * w + x) * 4;
+          rgba[i]     = max(0, round(255 * min(1, r)));
+          rgba[i + 1] = max(0, round(255 * min(1, g)));
+          rgba[i + 2] = max(0, round(255 * min(1, b)));
+          rgba[i + 3] = max(0, round(255 * min(1, a)));
+        }
+      }
+      return { w, h, rgba };
+    }
+
+    const _cache = new Map();
+    window.thumbHashToDataURL = function (hashStr) {
+      if (!hashStr) return null;
+      if (_cache.has(hashStr)) return _cache.get(hashStr);
+      try {
+        const hash = decode(hashStr);
+        const { w, h, rgba } = thumbHashToRGBA(hash);
+        const canvas = document.createElement("canvas");
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        const img = ctx.createImageData(w, h);
+        img.data.set(rgba);
+        ctx.putImageData(img, 0, 0);
+        const url = canvas.toDataURL();
+        _cache.set(hashStr, url);
+        return url;
+      } catch (e) {
+        _cache.set(hashStr, null);
+        return null;
+      }
+    };
+  })();
+  </script>
+
+  <!-- CDN loader: Cloudflare cdnjs primary, jsDelivr backup -->
+  <script>
+  (function () {
+    function loadScript(primary, fallback) {
+      return new Promise(function (resolve, reject) {
+        const s = document.createElement("script");
+        s.src = primary;
+        s.async = false;
+        s.onload = resolve;
+        s.onerror = function () {
+          const f = document.createElement("script");
+          f.src = fallback;
+          f.async = false;
+          f.onload = resolve;
+          f.onerror = reject;
+          document.head.appendChild(f);
+        };
+        document.head.appendChild(s);
+      });
+    }
+
+    const PRE = "https://cdnjs.cloudflare.com/ajax/libs";
+    const FALL = "https://cdn.jsdelivr.net/npm";
+
+    // preact UMD must load before hooks UMD (which references global `preact`)
+    loadScript(PRE + "/preact/10.19.3/preact.umd.min.js",
+               FALL + "/preact@10.19.3/dist/preact.umd.js")
+      .then(function () {
+        return Promise.all([
+          loadScript(PRE + "/preact/10.19.3/hooks.umd.min.js",
+                     FALL + "/preact@10.19.3/hooks/dist/hooks.umd.js"),
+          loadScript(PRE + "/htm/3.1.1/htm.umd.min.js",
+                     FALL + "/htm@3.1.1/dist/htm.umd.js"),
+        ]);
+      })
+      .then(function () {
+        if (typeof window.__startApp === "function") window.__startApp();
+      })
+      .catch(function (err) {
+        document.getElementById("app").innerHTML =
+          '<div class="error"><div>Failed to load runtime libraries.</div>' +
+          '<div style="opacity:0.6;font-size:12px">' + String(err) + '</div></div>';
+      });
+  })();
+  </script>
+
+  <script>
+  window.__startApp = function () {
+    const { h, render, Fragment } = preact;
+    const { useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect } = preactHooks;
+    const html = htm.bind(h);
+
+    // ## CUSTOMIZE: DEFAULTS ## --- see AGENTS.md
+    // Hard-coded defaults baked into the file. Useful for production deploys
+    // where you want a single static index.html with no runtime configuration.
+    // Resolution order at runtime (first wins):
+    //   1. ?base= / ?key= URL query params, or #<key> in the URL hash
+    //   2. window.__IMMICH_CONFIG__ (injected by the dev proxy from .env)
+    //   3. DEFAULTS below
+    const DEFAULTS = {
+      base: "",
+      key: "",
+    };
+    // ## END DEFAULTS ##
+    const RUNTIME = (typeof window !== "undefined" && window.__IMMICH_CONFIG__) || {};
+    const params = new URLSearchParams(location.search);
+    const hashKey = location.hash ? location.hash.slice(1) : "";
+    const baseParam = params.get("base");
+    const CONFIG = {
+      base: (baseParam !== null
+        ? baseParam
+        : (RUNTIME.base || DEFAULTS.base)).replace(/\/$/, ""),
+      key: hashKey || params.get("key") || RUNTIME.key || DEFAULTS.key,
+    };
+
+    function api(path) {
+      const sep = path.includes("?") ? "&" : "?";
+      return CONFIG.base + path + sep + "key=" + encodeURIComponent(CONFIG.key);
+    }
+    function thumbUrl(id, size) {
+      return api("/api/assets/" + id + "/thumbnail?size=" + (size || "preview"));
+    }
+    function originalUrl(id) {
+      return api("/api/assets/" + id + "/original");
+    }
+    function videoUrl(id) {
+      return api("/api/assets/" + id + "/video/playback");
+    }
+
+    // ----- download helpers -----
+    function formatBytes(n) {
+      if (!n) return "0 B";
+      const units = ["B", "KB", "MB", "GB", "TB"];
+      let i = 0;
+      while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+      return n.toFixed(n >= 10 || i === 0 ? 0 : 1) + " " + units[i];
+    }
+
+    function triggerDownloadFromBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      // Defer revoke so Safari has time to start the save dialog.
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+
+    function downloadOriginal(asset) {
+      // CORS allows the browser to honour the `download` attribute cross-origin,
+      // and the server's Content-Disposition supplies the original filename.
+      const a = document.createElement("a");
+      a.href = api("/api/assets/" + asset.id + "/original");
+      a.download = "";
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    async function fetchArchiveWithProgress(assetIds, onProgress, signal) {
+      const r = await fetch(api("/api/download/archive"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ assetIds }),
+        signal,
+      });
+      if (!r.ok) throw new Error("Archive request failed: HTTP " + r.status);
+      const total = +r.headers.get("Content-Length") || 0;
+      const reader = r.body.getReader();
+      const chunks = [];
+      let received = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        received += value.length;
+        onProgress(received, total);
+      }
+      return new Blob(chunks, { type: "application/zip" });
+    }
+
+    function sanitizeFilename(name) {
+      return (name || "album").replace(/[\\/:*?"<>|]+/g, "_").slice(0, 80) || "album";
+    }
+
+    // ----- data layer -----
+    async function fetchJSON(url, opts) {
+      const r = await fetch(url, { credentials: "omit", ...(opts || {}) });
+      if (!r.ok) throw new Error("HTTP " + r.status + " for " + url);
+      return r.json();
+    }
+
+    function transposeBucket(b) {
+      const ids = b.id || [];
+      const out = [];
+      for (let i = 0; i < ids.length; i++) {
+        out.push({
+          id: ids[i],
+          ratio: (b.ratio && b.ratio[i]) || 1,
+          isImage: b.isImage ? !!b.isImage[i] : true,
+          isFavorite: b.isFavorite ? !!b.isFavorite[i] : false,
+          fileCreatedAt: b.fileCreatedAt ? b.fileCreatedAt[i] : null,
+          duration: b.duration ? b.duration[i] : null,
+          city: b.city ? b.city[i] : null,
+          country: b.country ? b.country[i] : null,
+          thumbhash: b.thumbhash ? b.thumbhash[i] : null,
+          livePhotoVideoId: b.livePhotoVideoId ? b.livePhotoVideoId[i] : null,
+        });
+      }
+      return out;
+    }
+
+    function formatDate(iso) {
+      if (!iso) return "";
+      const d = new Date(iso);
+      if (isNaN(d)) return "";
+      return d.toLocaleDateString(undefined, {
+        year: "numeric", month: "long", day: "numeric",
+      });
+    }
+    function formatBucketHeading(iso) {
+      if (!iso) return "";
+      const d = new Date(iso);
+      if (isNaN(d)) return "";
+      return d.toLocaleDateString(undefined, { year: "numeric", month: "long" });
+    }
+
+    // ----- justified-rows layout -----
+    function layoutSection(assets, containerWidth, targetRowHeight, gap) {
+      const rows = [];
+      let row = [];
+      let rowAspectSum = 0;
+      const maxRowAspect = containerWidth / targetRowHeight;
+      for (let i = 0; i < assets.length; i++) {
+        const a = assets[i];
+        const ar = Math.max(0.3, Math.min(4, a.ratio || 1));
+        row.push({ asset: a, ar });
+        rowAspectSum += ar;
+        if (rowAspectSum >= maxRowAspect) {
+          rows.push(packRow(row, containerWidth, targetRowHeight, gap, false));
+          row = [];
+          rowAspectSum = 0;
+        }
+      }
+      if (row.length) {
+        rows.push(packRow(row, containerWidth, targetRowHeight, gap, true));
+      }
+      return rows;
+    }
+
+    function packRow(items, containerWidth, targetRowHeight, gap, isLast) {
+      const gapTotal = gap * Math.max(0, items.length - 1);
+      const sumAr = items.reduce((s, it) => s + it.ar, 0);
+      let height = (containerWidth - gapTotal) / sumAr;
+      if (isLast && height > targetRowHeight * 1.5) height = targetRowHeight;
+      return items.map((it) => ({
+        asset: it.asset,
+        w: Math.round(it.ar * height),
+        h: Math.round(height),
+      }));
+    }
+
+    // ----- components -----
+    function VideoBadge({ duration }) {
+      return html`
+        <span class="tile-badge">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M8 5v14l11-7z"></path>
+          </svg>
+          ${duration ? formatDuration(duration) : ""}
+        </span>`;
+    }
+
+    function formatDuration(d) {
+      if (!d) return "";
+      // "00:00:04.266" -> "0:04"
+      const m = /^(\d+):(\d+):(\d+)/.exec(d);
+      if (!m) return "";
+      const hh = +m[1], mm = +m[2], ss = +m[3];
+      if (hh > 0) return hh + ":" + String(mm).padStart(2, "0") + ":" + String(ss).padStart(2, "0");
+      return mm + ":" + String(ss).padStart(2, "0");
+    }
+
+    function Tile({ asset, w, h, onOpen, animIndex }) {
+      const [loaded, setLoaded] = useState(false);
+      const bg = useMemo(() => window.thumbHashToDataURL(asset.thumbhash), [asset.thumbhash]);
+      const delay = Math.min(animIndex * 18, 360);
+      const style = {
+        width: w + "px",
+        height: h + "px",
+        animationDelay: delay + "ms",
+      };
+      return html`
+        <div class="tile" style=${style} onClick=${onOpen}>
+          ${bg ? html`<div class="tile-bg" style=${{ backgroundImage: "url(" + bg + ")" }}></div>` : null}
+          <img
+            class=${"tile-img" + (loaded ? " loaded" : "")}
+            src=${thumbUrl(asset.id, "preview")}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onLoad=${() => setLoaded(true)}
+            onError=${() => setLoaded(true)}
+          />
+          ${!asset.isImage ? html`<${VideoBadge} duration=${asset.duration} />` : null}
+        </div>`;
+    }
+
+    function Grid({ sections, lightboxOpen, onOpen }) {
+      const containerRef = useRef(null);
+      const [width, setWidth] = useState(0);
+
+      useLayoutEffect(() => {
+        if (!containerRef.current) return;
+        const el = containerRef.current;
+        const update = () => setWidth(el.clientWidth);
+        update();
+        const ro = new ResizeObserver(update);
+        ro.observe(el);
+        window.addEventListener("orientationchange", update);
+        return () => {
+          ro.disconnect();
+          window.removeEventListener("orientationchange", update);
+        };
+      }, []);
+
+      const targetRowHeight = width < 640 ? 140 : width < 1024 ? 180 : 220;
+      const gap = 6;
+
+      // build a flat asset list with absolute indices for lightbox navigation
+      const flatAssets = useMemo(() => {
+        const out = [];
+        for (const sec of sections) for (const a of sec.assets) out.push(a);
+        return out;
+      }, [sections]);
+
+      let absoluteIndex = 0;
+
+      return html`
+        <div ref=${containerRef}>
+          ${sections.map((section) => {
+            const rows = width > 0 ? layoutSection(section.assets, width, targetRowHeight, gap) : [];
+            return html`
+              <div class="section" key=${section.id}>
+                <div class="section-date">${section.heading}</div>
+                ${rows.map((row, ri) => html`
+                  <div class="row" key=${ri} style=${{ gap: gap + "px" }}>
+                    ${row.map((tile) => {
+                      const ai = absoluteIndex++;
+                      return html`<${Tile}
+                        key=${tile.asset.id}
+                        asset=${tile.asset}
+                        w=${tile.w}
+                        h=${tile.h}
+                        animIndex=${ai}
+                        onOpen=${() => onOpen(ai, flatAssets)}
+                      />`;
+                    })}
+                  </div>
+                `)}
+              </div>`;
+          })}
+        </div>`;
+    }
+
+    function Lightbox({ assets, index, onClose, onNav }) {
+      const asset = assets[index];
+      // Track which asset id is loaded, not a bare boolean — avoids races with
+      // cached images firing `load` before Preact attaches the listener.
+      const [loadedId, setLoadedId] = useState(null);
+      const loaded = !!asset && loadedId === asset.id;
+
+      const mediaRef = useCallback((el) => {
+        if (!el || !asset) return;
+        if (el.tagName === "IMG" && el.complete && el.naturalWidth > 0) {
+          setLoadedId(asset.id);
+        } else if (el.tagName === "VIDEO" && el.readyState >= 2) {
+          setLoadedId(asset.id);
+        }
+      }, [asset && asset.id]);
+
+      const markLoaded = () => asset && setLoadedId(asset.id);
+
+      useEffect(() => {
+        function onKey(e) {
+          if (e.key === "Escape") onClose();
+          else if (e.key === "ArrowRight") onNav(1);
+          else if (e.key === "ArrowLeft") onNav(-1);
+        }
+        document.addEventListener("keydown", onKey);
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+        return () => {
+          document.removeEventListener("keydown", onKey);
+          document.body.style.overflow = prevOverflow;
+        };
+      }, [onClose, onNav]);
+
+      // touch swipe
+      const touch = useRef({ x: 0, y: 0, active: false });
+      function onTouchStart(e) {
+        if (e.touches.length !== 1) return;
+        touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, active: true };
+      }
+      function onTouchEnd(e) {
+        if (!touch.current.active) return;
+        touch.current.active = false;
+        const t = e.changedTouches[0];
+        const dx = t.clientX - touch.current.x;
+        const dy = t.clientY - touch.current.y;
+        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+          onNav(dx < 0 ? 1 : -1);
+        } else if (dy > 100 && Math.abs(dy) > Math.abs(dx) * 1.5) {
+          onClose();
+        }
+      }
+
+      if (!asset) return null;
+
+      function onBackdropClick(e) {
+        if (e.target.classList && e.target.classList.contains("lb")) onClose();
+      }
+
+      const meta = [];
+      if (asset.fileCreatedAt) meta.push(formatDate(asset.fileCreatedAt));
+      const loc = [asset.city, asset.country].filter(Boolean).join(", ");
+      if (loc) meta.push(loc);
+
+      return html`
+        <div class="lb" onClick=${onBackdropClick} onTouchStart=${onTouchStart} onTouchEnd=${onTouchEnd}>
+          <div class="lb-stage">
+            ${!loaded ? html`<div class="lb-spinner"></div>` : null}
+            ${asset.isImage
+              ? html`<img
+                  key=${asset.id}
+                  class="lb-media"
+                  ref=${mediaRef}
+                  src=${thumbUrl(asset.id, "preview")}
+                  alt=""
+                  onLoad=${markLoaded}
+                  onError=${markLoaded}
+                />`
+              : html`<video
+                  key=${asset.id}
+                  class="lb-media"
+                  ref=${mediaRef}
+                  src=${videoUrl(asset.id)}
+                  controls
+                  autoplay
+                  playsinline
+                  poster=${thumbUrl(asset.id, "preview")}
+                  onLoadedData=${markLoaded}
+                  onError=${markLoaded}
+                ></video>`}
+          </div>
+
+          <button class="lb-btn lb-download" aria-label="Download original" onClick=${(e) => { e.stopPropagation(); downloadOriginal(asset); }}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v12"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <path d="M5 21h14"></path>
+            </svg>
+          </button>
+          <button class="lb-btn lb-close" aria-label="Close" onClick=${onClose}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+          <button class="lb-btn lb-prev" aria-label="Previous" disabled=${index === 0} onClick=${() => onNav(-1)}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+          </button>
+          <button class="lb-btn lb-next" aria-label="Next" disabled=${index >= assets.length - 1} onClick=${() => onNav(1)}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </button>
+
+          <div class="lb-meta">
+            <span class="lb-meta-counter">${index + 1} / ${assets.length}</span>
+            ${meta.map((m, i) => html`<${Fragment} key=${i}><span class="lb-meta-sep">·</span><span>${m}</span></${Fragment}>`)}
+          </div>
+        </div>`;
+    }
+
+    function DownloadToast({ state, onCancel, onDismiss }) {
+      if (!state) return null;
+      const cls = state.kind === "error" ? "toast toast-error" : state.kind === "success" ? "toast toast-success" : "toast";
+      const pct = state.total ? Math.min(100, Math.round((state.received / state.total) * 100)) : null;
+      return html`
+        <div class=${cls} role="status" aria-live="polite">
+          <div class="toast-title">
+            <span>${state.title}</span>
+            ${state.kind === "downloading" ? html`<button class="btn" style=${{ padding: "4px 10px", fontSize: 12 }} onClick=${onCancel}>Cancel</button>` : null}
+            ${state.kind === "error" || state.kind === "success" ? html`<button class="btn" style=${{ padding: "4px 10px", fontSize: 12 }} onClick=${onDismiss}>Close</button>` : null}
+          </div>
+          <div class="toast-sub">${state.subtitle}</div>
+          ${state.kind === "downloading" ? html`
+            <div class="toast-bar">
+              <div class="toast-bar-fill" style=${{ width: (pct == null ? 0 : pct) + "%" }}></div>
+            </div>
+          ` : null}
+        </div>`;
+    }
+
+    function App() {
+      const [state, setState] = useState({ status: "loading", album: null, sections: [] });
+      const [lb, setLb] = useState(null); // { index, assets } or null
+      const [download, setDownload] = useState(null); // toast state
+      const abortRef = useRef(null);
+
+      useEffect(() => {
+        let cancelled = false;
+        (async () => {
+          try {
+            // 1. Resolve share -> album (also gives us album metadata + owner)
+            const link = await fetchJSON(api("/api/shared-links/me"));
+            if (!link || !link.album || !link.album.id) {
+              throw new Error("Share link did not resolve to an album");
+            }
+            const albumId = link.album.id;
+            if (cancelled) return;
+
+            // 2. Album details + bucket list in parallel
+            const [album, buckets] = await Promise.all([
+              fetchJSON(api("/api/albums/" + albumId)).catch(() => link.album),
+              fetchJSON(api("/api/timeline/buckets?albumId=" + albumId + "&order=desc")),
+            ]);
+            if (cancelled) return;
+
+            // 3. All buckets in parallel
+            const bucketData = await Promise.all(
+              buckets.map((b) =>
+                fetchJSON(
+                  api(
+                    "/api/timeline/bucket?albumId=" + albumId +
+                    "&order=desc&timeBucket=" + encodeURIComponent(b.timeBucket + "T00:00:00.000Z")
+                  )
+                )
+              )
+            );
+            if (cancelled) return;
+
+            const sections = buckets.map((b, i) => ({
+              id: b.timeBucket,
+              heading: formatBucketHeading(b.timeBucket + "T00:00:00.000Z"),
+              assets: transposeBucket(bucketData[i]),
+            })).filter((s) => s.assets.length > 0);
+
+            setState({ status: "ok", album, sections });
+          } catch (err) {
+            if (!cancelled) setState({ status: "error", error: err });
+            console.error(err);
+          }
+        })();
+        return () => { cancelled = true; };
+      }, []);
+
+      async function downloadAll() {
+        if (download && download.kind === "downloading") return;
+        const album = state.album;
+        if (!album || !album.id) return;
+        const ac = new AbortController();
+        abortRef.current = ac;
+        const albumSlug = sanitizeFilename(album.albumName);
+        try {
+          setDownload({ kind: "downloading", title: "Preparing download…", subtitle: "Fetching archive info", received: 0, total: 0 });
+          const info = await fetchJSON(api("/api/download/info"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ albumId: album.id }),
+            signal: ac.signal,
+          });
+          const archives = info.archives || [];
+          if (archives.length === 0) throw new Error("Album is empty");
+          const grandTotal = archives.reduce((s, a) => s + (a.size || 0), 0) || info.totalSize || 0;
+          let priorBytes = 0;
+          for (let i = 0; i < archives.length; i++) {
+            if (ac.signal.aborted) throw new DOMException("Aborted", "AbortError");
+            const arch = archives[i];
+            const label = archives.length > 1
+              ? "Archive " + (i + 1) + " of " + archives.length
+              : "Downloading album";
+            const blob = await fetchArchiveWithProgress(
+              arch.assetIds,
+              (received) => {
+                const overall = priorBytes + received;
+                setDownload({
+                  kind: "downloading",
+                  title: label,
+                  subtitle: formatBytes(overall) + (grandTotal ? " of " + formatBytes(grandTotal) : ""),
+                  received: overall,
+                  total: grandTotal,
+                });
+              },
+              ac.signal
+            );
+            priorBytes += arch.size || blob.size;
+            const name = archives.length > 1
+              ? albumSlug + "-" + (i + 1) + ".zip"
+              : albumSlug + ".zip";
+            triggerDownloadFromBlob(blob, name);
+          }
+          setDownload({
+            kind: "success",
+            title: "Download ready",
+            subtitle: archives.length > 1
+              ? archives.length + " archive files saved"
+              : "Saved as " + albumSlug + ".zip",
+          });
+          setTimeout(() => setDownload((d) => (d && d.kind === "success" ? null : d)), 6000);
+        } catch (err) {
+          if (err && err.name === "AbortError") {
+            setDownload(null);
+            return;
+          }
+          console.error(err);
+          setDownload({
+            kind: "error",
+            title: "Download failed",
+            subtitle: String(err && err.message || err),
+          });
+        } finally {
+          abortRef.current = null;
+        }
+      }
+
+      function cancelDownload() {
+        if (abortRef.current) abortRef.current.abort();
+      }
+
+      function openLightbox(index, assets) {
+        setLb({ index, assets });
+      }
+      function navLightbox(delta) {
+        setLb((cur) => {
+          if (!cur) return cur;
+          const next = cur.index + delta;
+          if (next < 0 || next >= cur.assets.length) return cur;
+          return { ...cur, index: next };
+        });
+      }
+
+      if (!CONFIG.key) {
+        return html`
+          <div class="error" style="color:var(--fg)">
+            <div style="font-size:18px;font-weight:600">No share key configured</div>
+            <div style="color:var(--fg-dim);font-size:13px;line-height:1.5">
+              Pass <code>?key=&lt;share-key&gt;</code> in the URL, drop the key after a
+              <code>#</code> at the end of the URL, or set the
+              <code>## CUSTOMIZE: DEFAULTS ##</code> block in <code>index.html</code>.
+            </div>
+          </div>`;
+      }
+      if (state.status === "loading") {
+        return html`
+          <div class="loading">
+            <div class="spinner"></div>
+            <div>Loading album…</div>
+          </div>`;
+      }
+      if (state.status === "error") {
+        const msg = String(state.error && state.error.message || state.error);
+        const isCors = /Failed to fetch|NetworkError|CORS/i.test(msg);
+        return html`
+          <div class="error">
+            <div style="font-size:18px;font-weight:600;color:var(--fg)">Couldn't load the album</div>
+            <div style="color:var(--fg-dim);font-size:13px">${msg}</div>
+            ${isCors ? html`
+              <div style="color:var(--fg-dim);font-size:13px;margin-top:8px;line-height:1.5">
+                The Immich server isn't sending CORS headers. Either host this file on the
+                same origin as your Immich instance, or add
+                <code>Access-Control-Allow-Origin</code> headers at your reverse proxy.
+              </div>` : null}
+          </div>`;
+      }
+
+      const total = state.sections.reduce((s, sec) => s + sec.assets.length, 0);
+      const album = state.album || {};
+      const start = album.startDate ? new Date(album.startDate).getFullYear() : null;
+      const end = album.endDate ? new Date(album.endDate).getFullYear() : null;
+      const range = start && end && start !== end ? start + " – " + end : (start || end || "");
+
+      const downloadDisabled = download && download.kind === "downloading";
+
+      return html`
+        <div class="app">
+          <header class="header">
+            <div class="header-inner">
+              <div class="header-text">
+                <h1 class="header-title">${album.albumName || "Shared album"}</h1>
+                <div class="header-meta">
+                  <span>${total} item${total === 1 ? "" : "s"}</span>
+                  ${range ? html`<span class="dot">${range}</span>` : null}
+                  ${album.owner && album.owner.name ? html`<span class="dot">Shared by ${album.owner.name}</span>` : null}
+                </div>
+              </div>
+              <div class="header-actions">
+                <button class="btn" disabled=${downloadDisabled} onClick=${downloadAll} aria-label="Download all">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3v12"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <path d="M5 21h14"></path>
+                  </svg>
+                  <span class="btn-label">Download all</span>
+                </button>
+              </div>
+            </div>
+          </header>
+          <main class="content">
+            <${Grid} sections=${state.sections} onOpen=${openLightbox} />
+          </main>
+          ${lb ? html`<${Lightbox}
+            assets=${lb.assets}
+            index=${lb.index}
+            onClose=${() => setLb(null)}
+            onNav=${navLightbox}
+          />` : null}
+          <${DownloadToast}
+            state=${download}
+            onCancel=${cancelDownload}
+            onDismiss=${() => setDownload(null)}
+          />
+        </div>`;
+    }
+
+    render(html`<${App} />`, document.getElementById("app"));
+  };
+  </script>
+</body>
+</html>
